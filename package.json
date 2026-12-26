@@ -1,0 +1,13 @@
+{
+  "name": "neuro-node-core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Loopback-only local notes and system snapshot services",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "local:start": "node src/index.js"
+  }
+}
