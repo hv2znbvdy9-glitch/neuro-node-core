@@ -80,6 +80,7 @@ class NotesStore extends EventEmitter {
     super();
     this.filePath = filePath;
     this.entries = [];
+    this.writeTail = Promise.resolve();
     this.ready = this.load();
   }
 
@@ -102,7 +103,13 @@ class NotesStore extends EventEmitter {
     this.entries = document.entries;
   }
 
-  async add(type, input) {
+  add(type, input) {
+    const pending = this.writeTail.then(() => this.addEntry(type, input));
+    this.writeTail = pending.catch(() => {});
+    return pending;
+  }
+
+  async addEntry(type, input) {
     await this.ready;
     if (!isPlainObject(input)) throw new Error('Request must be a JSON object');
     let data;
@@ -111,10 +118,6 @@ class NotesStore extends EventEmitter {
       if (Object.keys(input).sort().join(',') !== 'text') throw new Error('Note requires only a text field');
       data = { text: input.text, createdAt };
     } else if (type === 'link') {
-      if (!['url', 'title'].includes(Object.keys(input).sort().join(',')) &&
-          !['url', 'title'].includes('url')) {
-        throw new Error('Link requires a URL and optional title');
-      }
       if (!Object.hasOwn(input, 'url') || Object.keys(input).some((key) => !['url', 'title'].includes(key))) {
         throw new Error('Link requires a URL and optional title');
       }

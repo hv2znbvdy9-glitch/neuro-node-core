@@ -27,28 +27,29 @@ test('notes and links receive serials, chained hashes, and persist', async (t) =
   await store.ready;
 
   await withServer(createNotesServer(store), async (baseUrl) => {
-    const note = await fetch(`${baseUrl}/notes`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text: 'A durable note' }),
-    });
-    const noteEntry = await note.json();
-    assert.equal(note.status, 201);
-    assert.equal(noteEntry.serial, 1);
-
-    const link = await fetch(`${baseUrl}/links`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url: 'https://example.com/page', title: 'Example' }),
-    });
-    const linkEntry = await link.json();
-    assert.equal(link.status, 201);
-    assert.equal(linkEntry.serial, 2);
-    assert.equal(linkEntry.previousHash, noteEntry.hash);
+    const [noteResponse, linkResponse] = await Promise.all([
+      fetch(`${baseUrl}/notes`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: 'A durable note' }),
+      }),
+      fetch(`${baseUrl}/links`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ url: 'https://example.com/page', title: 'Example' }),
+      }),
+    ]);
+    const noteEntry = await noteResponse.json();
+    const linkEntry = await linkResponse.json();
+    assert.equal(noteResponse.status, 201);
+    assert.equal(linkResponse.status, 201);
 
     const entries = await fetch(`${baseUrl}/entries`).then((response) => response.json());
     validateHistory({ version: 1, entries: entries.entries });
     assert.equal(entries.entries.length, 2);
+    assert.deepEqual(entries.entries.map((entry) => entry.serial), [1, 2]);
+    assert.equal(entries.entries[1].previousHash, entries.entries[0].hash);
+    assert.deepEqual([noteEntry.serial, linkEntry.serial].sort(), [1, 2]);
   });
 
   const reloadedStore = new NotesStore(filePath);

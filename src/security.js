@@ -47,11 +47,18 @@ async function collectSecuritySnapshot(platform = process.platform) {
       runReadOnly('nft', ['list', 'ruleset']),
       runReadOnly('firewall-cmd', ['--state']),
     ]);
+    const summarize = (result) => {
+      if (!result.available) return result;
+      return { available: true, status: result.output.split(/\r?\n/, 1)[0] || 'no rules reported' };
+    };
+    const nftSummary = nft.available
+      ? { available: true, rulesetPresent: nft.output.trim().length > 0 }
+      : nft;
     return {
       platform,
       collectedAt: new Date().toISOString(),
       defender: { available: false, reason: 'not-applicable' },
-      firewall: { ufw, nft, firewalld },
+      firewall: { ufw: summarize(ufw), nft: nftSummary, firewalld: summarize(firewalld) },
     };
   }
 
